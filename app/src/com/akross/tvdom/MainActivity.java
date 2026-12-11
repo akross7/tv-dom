@@ -25,10 +25,15 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -38,16 +43,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Home screen, top to bottom: seven day calendar, Home Assistant tiles, apps, TV inputs.
- * Calendar and tile values are pushed in by Home Assistant (see DataReceiver); the app has no network.
+ * Home screen, top to bottom: seven day calendar, lights, readings, apps, TV inputs.
+ * Data is pushed in by Home Assistant (see DataReceiver). The only network call is the light
+ * toggle, sent to the address Home Assistant supplies.
  */
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final Locale PL = new Locale("pl", "PL");
-    private static final int MAX_PER_DAY = 5;
+    private static final int MAX_PER_DAY = 6;
 
     private TextView date, clock, status;
-    private LinearLayout days, tiles, apps, inputs;
+    private LinearLayout days, lights, tiles, apps, inputs;
     private SharedPreferences prefs;
     private JSONObject data = new JSONObject();
 
@@ -115,8 +121,10 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
         days = new LinearLayout(this);
         root.addView(days, rowParams(0, 1f));
+        lights = new LinearLayout(this);
+        root.addView(lights, rowParams(dp(64), 0));
         tiles = new LinearLayout(this);
-        root.addView(tiles, rowParams(dp(56), 0));
+        root.addView(tiles, rowParams(dp(48), 0));
         apps = new LinearLayout(this);
         apps.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(apps, rowParams(dp(60), 0));
@@ -128,7 +136,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
     private LinearLayout.LayoutParams rowParams(int height, float weight) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, height, weight);
-        p.topMargin = dp(10);
+        p.topMargin = dp(8);
         return p;
     }
 
@@ -150,6 +158,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
         Object focused = getCurrentFocus() == null ? null : getCurrentFocus().getTag();
         buildDays();
+        buildLights();
         buildTiles();
         if (focused != null) {
             View v = findViewById(android.R.id.content).findViewWithTag(focused);
@@ -218,6 +227,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 boolean over = n == 0 && !e.allDay && e.end <= now;
                 if (overlaps && !over) mine.add(e);
             }
+            int lines = mine.size() <= 3 ? 2 : 1;
             int shown = mine.size() > MAX_PER_DAY ? MAX_PER_DAY - 1 : mine.size();
             for (int i = 0; i < shown; i++) {
                 Event e = mine.get(i);
@@ -227,7 +237,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 col.addView(time);
                 TextView title = text(11, 0xF2FFFFFF, false);
                 title.setText(e.title);
-                title.setMaxLines(2);
+                title.setMaxLines(lines);
                 title.setEllipsize(TextUtils.TruncateAt.END);
                 col.addView(title);
             }
@@ -245,7 +255,88 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         }
     }
 
-    // ---------------------------------------------------------------- Home Assistant tiles
+    // ---------------------------------------------------------------- lights
+
+    private void buildLights() {
+        lights.removeAllViews();
+        JSONArray a = data.optJSONArray("lights");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            boolean on = o.optBoolean("on");
+            LinearLayout t = column();
+            t.setGravity(Gravity.CENTER);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(R.drawable.ic_bulb);
+            icon.setColorFilter(on ? 0xFFFFC83D : 0x66FFFFFF);
+            t.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            TextView name = text(11, on ? 0xFFFFE3A1 : 0xB3FFFFFF, on);
+            name.setText(o.optString("n"));
+            name.setSingleLine(true);
+            name.setGravity(Gravity.CENTER);
+            t.addView(name);
+            String id = o.optString("id");
+            focusable(t, "light" + id, on ? 0x40FFB300 : 0x1FFFFFFF, () -> toggle(id));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
+            p.leftMargin = i == 0 ? 0 : dp(8);
+            lights.addView(t, p);
+        }
+    }
+
+    /** Asks Home Assistant to toggle a light; without an address it opens the dashboard instead. */
+    private void toggle(String id) {
+        String hook = data.optString("hook");
+        if (hook.isEmpty()) {
+            openPanel("dom");
+            return;
+        }
+        showToggled(id);
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(hook).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setDoOutput(true);
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(new JSONObject().put("e", id).toString().getBytes(StandardCharsets.UTF_8));
+                }
+                if (c.getResponseCode() >= 300) throw new java.io.IOException("HTTP " + c.getResponseCode());
+                c.disconnect();
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    showToggled(id);
+                    Toast.makeText(this, "Nie udało się połączyć z domem", Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
+    }
+
+    /** Flips the stored state so the button reacts at once; the next push from home corrects it. */
+    private void showToggled(String id) {
+        try {
+            JSONArray a = data.getJSONArray("lights");
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (id.equals(o.optString("id"))) o.put("on", !o.optBoolean("on"));
+            }
+            prefs.edit().putString("json", data.toString()).apply();
+            render();
+        } catch (Exception ignored) { }
+    }
+
+    // ---------------------------------------------------------------- readings
+
+    private int icon(String name) {
+        switch (name) {
+            case "temp": return R.drawable.ic_temp;
+            case "water": return R.drawable.ic_water;
+            case "power": return R.drawable.ic_power;
+            case "room": return R.drawable.ic_sofa;
+            default: return R.drawable.ic_home;
+        }
+    }
 
     private void buildTiles() {
         tiles.removeAllViews();
@@ -253,17 +344,26 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
-            LinearLayout t = column();
+            LinearLayout t = new LinearLayout(this);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(dp(12), 0, dp(12), 0);
-            TextView label = text(11, 0xB3FFFFFF, false);
+            t.setPadding(dp(12), 0, dp(10), 0);
+            ImageView image = new ImageView(this);
+            String kind = o.optString("i");
+            image.setImageResource(icon(kind));
+            image.setColorFilter("water".equals(kind) ? 0xFF4FC3F7 : "power".equals(kind) ? 0xFFFFD54F
+                    : "temp".equals(kind) ? 0xFF80DEEA : 0xFF81C784);
+            t.addView(image, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            LinearLayout words = column();
+            words.setPadding(dp(10), 0, 0, 0);
+            TextView label = text(10, 0xB3FFFFFF, false);
             label.setText(o.optString("l"));
             TextView value = text(15, Color.WHITE, true);
             value.setText(o.optString("v"));
             value.setSingleLine(true);
             value.setEllipsize(TextUtils.TruncateAt.END);
-            t.addView(label);
-            t.addView(value);
+            words.addView(label);
+            words.addView(value);
+            t.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
             String path = o.optString("p", "dom");
             focusable(t, "tile" + i, 0x1FFFFFFF, () -> openPanel(path));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
@@ -353,7 +453,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     private String inputLabel(TvInputInfo t) {
         CharSequence c = t.loadCustomLabel(this);
         if (c == null || c.length() == 0) c = t.loadLabel(this);
-        return String.valueOf(c);
+        String s = String.valueOf(c);
+        int cut = s.indexOf('&');
+        return cut > 0 ? s.substring(0, cut) : s;
     }
 
     // ---------------------------------------------------------------- helpers
