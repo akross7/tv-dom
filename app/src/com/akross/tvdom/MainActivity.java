@@ -292,7 +292,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             LinearLayout col = column();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView head = text(13, i == 0 ? 0xFF8AB4FF : Color.WHITE, true);
-            head.setText(names[i]);
+            head.setText(o.optString("d", names[i]));
             col.addView(head);
             TextView icon = text(34, Color.WHITE, false);
             icon.setText(weatherIcon(o.optString("c")));
