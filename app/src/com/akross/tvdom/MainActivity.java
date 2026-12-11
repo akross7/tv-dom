@@ -257,7 +257,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             days.addView(col, p);
             day = next;
         }
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -1, 3f);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -1, 2f);
         wp.leftMargin = dp(6);
         days.addView(buildWeather(), wp);
     }
