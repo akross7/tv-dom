@@ -55,6 +55,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     private TextView date, clock, status;
     private LinearLayout days, lights, tiles, apps, inputs;
     private SharedPreferences prefs;
+    private boolean allInputs;
     private JSONObject data = new JSONObject();
 
     private final BroadcastReceiver tick = new BroadcastReceiver() {
@@ -80,6 +81,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         registerReceiver(tick, f);
         prefs.registerOnSharedPreferenceChangeListener(this);
         buildApps();
+        allInputs = false;
         buildInputs();
         render();
         if (getCurrentFocus() == null && apps.getChildCount() > 0) apps.getChildAt(0).requestFocus();
@@ -447,11 +449,26 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             if (t.isPassthroughInput() && !t.isHidden(this)) list.add(t);
         }
         Collections.sort(list, (x, y) -> inputLabel(x).compareToIgnoreCase(inputLabel(y)));
-        for (TvInputInfo t : list) {
-            pill("⇥  " + inputLabel(t), "in" + t.getId(), () -> launch(new Intent(Intent.ACTION_VIEW,
-                    TvContract.buildChannelUriForPassthroughInput(t.getId()))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+
+        // The main input is always visible; the others unfold on request.
+        String main = getString(R.string.main_input);
+        TvInputInfo first = null;
+        for (TvInputInfo t : list) if (t.getId().endsWith(main)) first = t;
+        if (first != null) {
+            list.remove(first);
+            String name = inputLabel(first);
+            String prefix = getString(R.string.main_input_name);
+            inputPill(first, name.startsWith(prefix) ? name : prefix + " · " + name, 0x598AB4FF);
         }
+        if (first != null && !list.isEmpty()) {
+            pill(allInputs ? "Zwiń  ◂" : "Pozostałe wejścia  ▸", "more", () -> {
+                allInputs = !allInputs;
+                buildInputs();
+                View v = inputs.findViewWithTag("more");
+                if (v != null) v.requestFocus();
+            });
+        }
+        if (first == null || allInputs) for (TvInputInfo t : list) inputPill(t, inputLabel(t), 0x1FFFFFFF);
         View space = new View(this);
         inputs.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
         String old = getString(R.string.old_home_package);
@@ -459,13 +476,23 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         pill("⚙  Ustawienia", "set", () -> launch(new Intent(Settings.ACTION_SETTINGS)));
     }
 
+    private void inputPill(TvInputInfo t, String label, int color) {
+        pill("⇥  " + label, "in" + t.getId(), () -> launch(new Intent(Intent.ACTION_VIEW,
+                TvContract.buildChannelUriForPassthroughInput(t.getId()))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)), color);
+    }
+
     private void pill(String label, String tag, Runnable action) {
+        pill(label, tag, action, 0x1FFFFFFF);
+    }
+
+    private void pill(String label, String tag, Runnable action, int color) {
         TextView p = text(11, Color.WHITE, false);
         p.setText(label);
         p.setSingleLine(true);
         p.setGravity(Gravity.CENTER);
         p.setPadding(dp(14), 0, dp(14), 0);
-        focusable(p, tag, 0x1FFFFFFF, action);
+        focusable(p, tag, color, action);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -1);
         lp.rightMargin = dp(8);
         inputs.addView(p, lp);
