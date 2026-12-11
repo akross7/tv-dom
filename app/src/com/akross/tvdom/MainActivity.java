@@ -210,7 +210,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         long now = System.currentTimeMillis();
         SimpleDateFormat hm = new SimpleDateFormat("HH:mm", PL);
 
-        for (int n = 0; n < 7; n++) {
+        for (int n = 0; n < 4; n++) {
             long from = day.getTimeInMillis();
             Calendar next = (Calendar) day.clone();
             next.add(Calendar.DAY_OF_MONTH, 1);
@@ -255,6 +255,68 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             days.addView(col, p);
             day = next;
         }
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -1, 3f);
+        wp.leftMargin = dp(6);
+        days.addView(buildWeather(), wp);
+    }
+
+    // ---------------------------------------------------------------- weather
+
+    private static String weatherIcon(String c) {
+        switch (c) {
+            case "sunny": return "\u2600\uFE0F";
+            case "clear-night": return "\uD83C\uDF19";
+            case "partlycloudy": return "\u26C5";
+            case "cloudy": return "\u2601\uFE0F";
+            case "rainy": return "\uD83C\uDF27\uFE0F";
+            case "pouring": return "\uD83C\uDF27\uFE0F";
+            case "snowy": return "\uD83C\uDF28\uFE0F";
+            case "snowy-rainy": return "\uD83C\uDF28\uFE0F";
+            case "fog": return "\uD83C\uDF2B\uFE0F";
+            case "windy": case "windy-variant": return "\uD83D\uDCA8";
+            case "lightning": case "lightning-rainy": return "\u26C8\uFE0F";
+            case "hail": return "\uD83C\uDF28\uFE0F";
+            default: return "\uD83C\uDF21\uFE0F";
+        }
+    }
+
+    private View buildWeather() {
+        LinearLayout box = new LinearLayout(this);
+        box.setBackground(card(0xFF16304F, false));
+        box.setPadding(dp(6), dp(5), dp(6), dp(5));
+        JSONArray a = data.optJSONArray("weather");
+        String[] names = {"Dziś", "Jutro", "Pojutrze"};
+        for (int i = 0; a != null && i < a.length() && i < 3; i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            LinearLayout col = column();
+            col.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView head = text(13, i == 0 ? 0xFF8AB4FF : Color.WHITE, true);
+            head.setText(names[i]);
+            col.addView(head);
+            TextView icon = text(34, Color.WHITE, false);
+            icon.setText(weatherIcon(o.optString("c")));
+            icon.setPadding(0, dp(4), 0, 0);
+            col.addView(icon);
+            TextView hi = text(20, Color.WHITE, true);
+            hi.setText(o.optString("hi"));
+            col.addView(hi);
+            TextView lo = text(13, 0xFF8AB4FF, false);
+            lo.setText(o.optString("lo"));
+            col.addView(lo);
+            TextView rain = text(11, o.optBoolean("w") ? 0xFF64B5FF : 0x99FFFFFF, false);
+            rain.setText(o.optString("p"));
+            rain.setPadding(0, dp(4), 0, 0);
+            col.addView(rain);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            box.addView(col, lp);
+        }
+        if (a == null || a.length() == 0) {
+            TextView none = text(12, 0x99FFFFFF, false);
+            none.setText("Brak prognozy");
+            box.addView(none);
+        }
+        return box;
     }
 
     // ---------------------------------------------------------------- lights
