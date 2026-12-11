@@ -50,7 +50,7 @@ import java.util.Locale;
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final Locale PL = new Locale("pl", "PL");
-    private static final int MAX_PER_DAY = 5;
+    private static final int MAX_PER_DAY = 4;
 
     private TextView date, clock, status;
     private LinearLayout days, lights, tiles, apps, inputs;
@@ -116,8 +116,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         header.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
         status = text(11, 0x99FFFFFF, false);
         header.addView(status);
-        clock = text(30, Color.WHITE, false);
-        clock.setPadding(dp(18), 0, 0, 0);
+        clock = text(36, Color.WHITE, true);
+        clock.setPadding(dp(18), 0, dp(24), 0);
         header.addView(clock);
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(40)));
 
@@ -218,7 +218,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
             LinearLayout col = column();
             col.setPadding(dp(6), dp(5), dp(6), dp(5));
-            TextView head = text(13, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
+            TextView head = text(15, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
             String name = n == 0 ? "Dziś" : n == 1 ? "Jutro" : new SimpleDateFormat("EEE", PL).format(day.getTime());
             head.setText(name + "  " + day.get(Calendar.DAY_OF_MONTH));
             col.addView(head);
@@ -226,25 +226,27 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             List<Event> mine = new ArrayList<>();
             for (Event e : all) {
                 boolean overlaps = e.start < to && (e.end > from || e.start >= from);
-                boolean over = n == 0 && !e.allDay && e.end <= now;
-                if (overlaps && !over) mine.add(e);
+                if (overlaps) mine.add(e);
             }
-            int lines = mine.size() <= 3 ? 2 : 1;
+            // today: when crowded, drop the oldest finished events first
+            while (n == 0 && mine.size() > MAX_PER_DAY && !mine.get(0).allDay && mine.get(0).end <= now) mine.remove(0);
+            int lines = mine.size() <= 2 ? 2 : 1;
             int shown = mine.size() > MAX_PER_DAY ? MAX_PER_DAY - 1 : mine.size();
             for (int i = 0; i < shown; i++) {
                 Event e = mine.get(i);
-                TextView time = text(9, 0xFF8AB4FF, false);
+                boolean done = n == 0 && !e.allDay && e.end <= now;
+                TextView time = text(11, done ? 0x668AB4FF : 0xFF8AB4FF, true);
                 time.setText(e.allDay ? "cały dzień" : hm.format(new Date(e.start)) + "–" + hm.format(new Date(e.end)));
                 time.setPadding(0, dp(4), 0, 0);
                 col.addView(time);
-                TextView title = text(11, 0xF2FFFFFF, false);
+                TextView title = text(13, done ? 0x73FFFFFF : 0xF2FFFFFF, false);
                 title.setText(e.title);
                 title.setMaxLines(lines);
                 title.setEllipsize(TextUtils.TruncateAt.END);
                 col.addView(title);
             }
             if (mine.size() > shown) {
-                TextView more = text(10, 0x99FFFFFF, false);
+                TextView more = text(12, 0x99FFFFFF, false);
                 more.setText("+ " + (mine.size() - shown) + " więcej");
                 more.setPadding(0, dp(4), 0, 0);
                 col.addView(more);
@@ -296,16 +298,23 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             col.addView(head);
             TextView icon = text(34, Color.WHITE, false);
             icon.setText(weatherIcon(o.optString("c")));
-            icon.setPadding(0, dp(4), 0, 0);
-            col.addView(icon);
-            TextView hi = text(20, Color.WHITE, true);
+            icon.setIncludeFontPadding(false);
+            icon.setGravity(Gravity.CENTER);
+            col.addView(icon, new LinearLayout.LayoutParams(-1, dp(50)));
+            TextView hi = text(24, Color.WHITE, true);
             hi.setText(o.optString("hi"));
-            col.addView(hi);
+            hi.setSingleLine(true);
+            hi.setIncludeFontPadding(false);
+            hi.setGravity(Gravity.CENTER);
+            col.addView(hi, new LinearLayout.LayoutParams(-1, dp(30)));
             TextView lo = text(13, 0xFF8AB4FF, false);
             lo.setText(o.optString("lo"));
-            col.addView(lo);
-            TextView rain = text(11, o.optBoolean("w") ? 0xFF64B5FF : 0x99FFFFFF, false);
+            lo.setSingleLine(true);
+            lo.setGravity(Gravity.CENTER);
+            col.addView(lo, new LinearLayout.LayoutParams(-1, dp(20)));
+            TextView rain = text(12, o.optBoolean("w") ? 0xFF64B5FF : 0x99FFFFFF, false);
             rain.setText(o.optString("p"));
+            rain.setGravity(Gravity.CENTER);
             rain.setPadding(0, dp(4), 0, 0);
             col.addView(rain);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
@@ -497,12 +506,20 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             ImageView img = new ImageView(this);
             img.setImageDrawable(art);
             img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int pad = banner ? 0 : dp(6);
-            img.setPadding(pad, pad, pad, pad);
-            card.addView(img, new FrameLayout.LayoutParams(-1, -1));
-            card.setClipToOutline(true);
-            card.setPadding(dp(2), dp(2), dp(2), dp(2));
-            focusable(card, "app" + pkg, 0x14FFFFFF, () -> openPackage(pkg));
+            img.setAdjustViewBounds(true);
+            final int radius = dp(banner ? 8 : 14);
+            img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
+                }
+            });
+            img.setClipToOutline(true);
+            FrameLayout.LayoutParams ip = banner
+                    ? new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)
+                    : new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER);
+            card.addView(img, ip);
+            card.setPadding(dp(8), dp(8), dp(8), dp(8));
+            focusable(card, "app" + pkg, 0x26FFFFFF, () -> openPackage(pkg));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = apps.getChildCount() == 0 ? 0 : dp(8);
             apps.addView(card, p);

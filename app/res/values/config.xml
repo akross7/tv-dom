@@ -21,6 +21,7 @@
         <item>com.netflix.ninja</item>
         <item>com.play.playnow.tv</item>
         <item>com.amazon.amazonvideo.livingroom</item>
+        <item>com.spotify.tv.android</item>
     </string-array>
     <string name="browser_package" translatable="false">com.phlox.tvwebbrowser</string>
     <string name="old_home_package" translatable="false">com.spocky.projengmenu</string>
