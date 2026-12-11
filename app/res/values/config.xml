@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apps on the home screen, left to right. Missing apps are skipped. -->
+    <string-array name="apps">
+        <item>com.google.android.youtube.tv</item>
+        <item>com.netflix.ninja</item>
+        <item>com.play.playnow.tv</item>
+        <item>com.amazon.amazonvideo.livingroom</item>
+        <item>com.disney.disneyplus</item>
+        <item>com.spotify.tv.android</item>
+        <item>org.droidtv.contentexplorer</item>
+        <item>com.ionitech.airscreen</item>
+        <item>com.phlox.tvwebbrowser</item>
+    </string-array>
+    <string name="browser_package" translatable="false">com.phlox.tvwebbrowser</string>
+    <string name="old_home_package" translatable="false">com.spocky.projengmenu</string>
+</resources>
