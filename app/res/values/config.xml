@@ -15,6 +15,13 @@
     <!-- TV input shown first (hardware id of HDMI 1 on this set) and the name put in front of it. -->
     <string name="main_input" translatable="false">/HW5</string>
     <string name="main_input_name" translatable="false">HDMI 1</string>
+    <!-- Shown as the app icon only. -->
+    <string-array name="icon_apps">
+        <item>com.google.android.youtube.tv</item>
+        <item>com.netflix.ninja</item>
+        <item>com.play.playnow.tv</item>
+        <item>com.amazon.amazonvideo.livingroom</item>
+    </string-array>
     <string name="browser_package" translatable="false">com.phlox.tvwebbrowser</string>
     <string name="old_home_package" translatable="false">com.spocky.projengmenu</string>
 </resources>

@@ -406,6 +406,12 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
     // ---------------------------------------------------------------- apps
 
+    /** Apps shown as their own square icon instead of the wide banner. */
+    private boolean iconOnly(String pkg) {
+        for (String p : getResources().getStringArray(R.array.icon_apps)) if (p.equals(pkg)) return true;
+        return false;
+    }
+
     private void buildApps() {
         if (apps.getChildCount() > 0) return;
         PackageManager pm = getPackageManager();
@@ -416,8 +422,10 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             boolean banner = false;
             try {
                 Intent li = pm.getLeanbackLaunchIntentForPackage(pkg);
-                if (li != null && li.getComponent() != null) art = pm.getActivityBanner(li.getComponent());
-                if (art == null) art = pm.getApplicationBanner(pkg);
+                if (!iconOnly(pkg)) {
+                    if (li != null && li.getComponent() != null) art = pm.getActivityBanner(li.getComponent());
+                    if (art == null) art = pm.getApplicationBanner(pkg);
+                }
                 banner = art != null;
                 if (art == null) art = pm.getApplicationIcon(pkg);
                 label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -427,7 +435,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             ImageView img = new ImageView(this);
             img.setImageDrawable(art);
             img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int pad = banner ? 0 : dp(8);
+            int pad = banner ? 0 : dp(6);
             img.setPadding(pad, pad, pad, pad);
             card.addView(img, new FrameLayout.LayoutParams(-1, -1));
             card.setClipToOutline(true);
