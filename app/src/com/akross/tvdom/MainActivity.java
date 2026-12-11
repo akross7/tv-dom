@@ -69,7 +69,23 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         prefs = getSharedPreferences("data", MODE_PRIVATE);
-        setContentView(buildUi());
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(buildUi(), new FrameLayout.LayoutParams(-1, -1));
+        dimmer = new View(this);
+        dimmer.setBackgroundColor(Color.BLACK);
+        dimmer.setFocusable(false);
+        dimmer.setClickable(false);
+        frame.addView(dimmer, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        applyDim();
+    }
+
+    /** Dims only this home screen (other apps are untouched), depending on the hour. */
+    private View dimmer;
+    private void applyDim() {
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        float a = (h >= 21 || h < 5) ? 0.5f : h < 9 ? 0.35f : h < 17 ? 0.1f : 0.3f;
+        if (dimmer != null) dimmer.setAlpha(a);
     }
 
     @Override
@@ -143,6 +159,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     }
 
     private void render() {
+        applyDim();
         Date now = new Date();
         String d = new SimpleDateFormat("EEEE, d MMMM yyyy", PL).format(now);
         date.setText(d.substring(0, 1).toUpperCase(PL) + d.substring(1));
