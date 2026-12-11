@@ -251,7 +251,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 more.setPadding(0, dp(4), 0, 0);
                 col.addView(more);
             }
-            focusable(col, "day" + n, n == 0 ? 0x2E8AB4FF : 0x14FFFFFF, n == 0 ? 0xCC8AB4FF : 0x668AB4FF, () -> openPanel("kalendarz"));
+            focusable(col, "day" + n, n == 0 ? 0x2E8AB4FF : 0x14FFFFFF, n == 0 ? 0x558AB4FF : 0x1F8AB4FF, () -> openPanel("kalendarz"));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = n == 0 ? 0 : dp(6);
             days.addView(col, p);
@@ -285,7 +285,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     private View buildWeather() {
         LinearLayout box = new LinearLayout(this);
         GradientDrawable wbg = card(0xFF16304F, false);
-        wbg.setStroke(dp(1.5f), 0xAA64B5FF);
+        wbg.setStroke(dp(1), 0x4064B5FF);
         box.setBackground(wbg);
         box.setPadding(dp(6), dp(5), dp(6), dp(5));
         JSONArray a = data.optJSONArray("weather");
@@ -351,7 +351,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             name.setGravity(Gravity.CENTER);
             t.addView(name);
             String id = o.optString("id");
-            focusable(t, "light" + id, on ? 0x40FFB300 : 0x1FFFFFFF, on ? 0xCCFFB300 : 0x40FFFFFF, () -> toggle(id));
+            focusable(t, "light" + id, on ? 0x40FFB300 : 0x1FFFFFFF, on ? 0x66FFB300 : 0, () -> toggle(id));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = i == 0 ? 0 : dp(8);
             lights.addView(t, p);
@@ -521,7 +521,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                     : new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER);
             card.addView(img, ip);
             card.setPadding(dp(8), dp(8), dp(8), dp(8));
-            focusable(card, "app" + pkg, 0x26FFFFFF, 0x4DBFA2FF, () -> openPackage(pkg));
+            focusable(card, "app" + pkg, 0x26FFFFFF, 0x1FBFA2FF, () -> openPackage(pkg));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = apps.getChildCount() == 0 ? 0 : dp(8);
             apps.addView(card, p);
@@ -609,12 +609,12 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(10));
         bg.setColor(color);
-        if (outline != 0) bg.setStroke(dp(1.5f), outline);
+        if (outline != 0) bg.setStroke(dp(1), outline);
         v.setBackground(bg);
         v.setOnClickListener(x -> action.run());
         v.setOnFocusChangeListener((x, has) -> {
             if (has) bg.setStroke(dp(2), Color.WHITE);
-            else if (outline != 0) bg.setStroke(dp(1.5f), outline);
+            else if (outline != 0) bg.setStroke(dp(1), outline);
             else bg.setStroke(0, Color.WHITE);
             bg.setColor(has ? 0x40FFFFFF : color);
         });
