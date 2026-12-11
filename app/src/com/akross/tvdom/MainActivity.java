@@ -126,10 +126,10 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         lights = new LinearLayout(this);
         root.addView(lights, rowParams(dp(64), 0));
         tiles = new LinearLayout(this);
-        root.addView(tiles, rowParams(dp(84), 0));
+        root.addView(tiles, rowParams(dp(62), 0));
         apps = new LinearLayout(this);
         apps.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(apps, rowParams(dp(60), 0));
+        root.addView(apps, rowParams(dp(100), 0));
         inputs = new LinearLayout(this);
         inputs.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(inputs, rowParams(dp(30), 0));
@@ -362,18 +362,18 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             ImageView image = new ImageView(this);
             image.setImageResource(look[0]);
             image.setColorFilter(look[1]);
-            image.setPadding(dp(10), dp(10), dp(10), dp(10));
+            image.setPadding(dp(8), dp(8), dp(8), dp(8));
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
             circle.setColor((look[1] & 0x00FFFFFF) | 0x33000000);
             image.setBackground(circle);
-            t.addView(image, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            t.addView(image, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
             LinearLayout words = column();
             words.setPadding(dp(12), 0, 0, 0);
             TextView label = text(11, look[1], true);
             label.setText(o.optString("l"));
-            TextView value = text(24, Color.WHITE, true);
+            TextView value = text(18, Color.WHITE, true);
             value.setText(o.optString("v"));
             value.setSingleLine(true);
             TextView more = text(10, 0xB3FFFFFF, false);
