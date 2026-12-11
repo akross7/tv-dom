@@ -50,7 +50,7 @@ import java.util.Locale;
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final Locale PL = new Locale("pl", "PL");
-    private static final int MAX_PER_DAY = 4;
+    private static final int MAX_PER_DAY = 6;
 
     private TextView date, clock, status;
     private LinearLayout days, lights, tiles, apps, inputs;
@@ -218,7 +218,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
             LinearLayout col = column();
             col.setPadding(dp(6), dp(5), dp(6), dp(5));
-            TextView head = text(14, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
+            TextView head = text(13, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
             String name = n == 0 ? "Dziś" : n == 1 ? "Jutro" : new SimpleDateFormat("EEE", PL).format(day.getTime());
             head.setText(name + "  " + day.get(Calendar.DAY_OF_MONTH));
             col.addView(head);
@@ -235,11 +235,11 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             for (int i = 0; i < shown; i++) {
                 Event e = mine.get(i);
                 boolean done = n == 0 && !e.allDay && e.end <= now;
-                TextView time = text(10, done ? 0x668AB4FF : 0xFF8AB4FF, true);
+                TextView time = text(9, done ? 0x668AB4FF : 0xFF8AB4FF, true);
                 time.setText(e.allDay ? "cały dzień" : hm.format(new Date(e.start)) + "–" + hm.format(new Date(e.end)));
-                time.setPadding(0, dp(4), 0, 0);
+                time.setPadding(0, dp(3), 0, 0);
                 col.addView(time);
-                TextView title = text(12, done ? 0x73FFFFFF : 0xF2FFFFFF, false);
+                TextView title = text(11, done ? 0x73FFFFFF : 0xF2FFFFFF, false);
                 title.setText(e.title);
                 title.setMaxLines(lines);
                 title.setEllipsize(TextUtils.TruncateAt.END);
