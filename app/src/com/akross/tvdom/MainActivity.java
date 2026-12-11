@@ -218,7 +218,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
             LinearLayout col = column();
             col.setPadding(dp(6), dp(5), dp(6), dp(5));
-            TextView head = text(15, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
+            TextView head = text(14, n == 0 ? 0xFF8AB4FF : Color.WHITE, true);
             String name = n == 0 ? "Dziś" : n == 1 ? "Jutro" : new SimpleDateFormat("EEE", PL).format(day.getTime());
             head.setText(name + "  " + day.get(Calendar.DAY_OF_MONTH));
             col.addView(head);
@@ -230,16 +230,16 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             }
             // today: when crowded, drop the oldest finished events first
             while (n == 0 && mine.size() > MAX_PER_DAY && !mine.get(0).allDay && mine.get(0).end <= now) mine.remove(0);
-            int lines = mine.size() <= 2 ? 2 : 1;
+            int lines = mine.size() <= 2 ? 3 : 2;
             int shown = mine.size() > MAX_PER_DAY ? MAX_PER_DAY - 1 : mine.size();
             for (int i = 0; i < shown; i++) {
                 Event e = mine.get(i);
                 boolean done = n == 0 && !e.allDay && e.end <= now;
-                TextView time = text(11, done ? 0x668AB4FF : 0xFF8AB4FF, true);
+                TextView time = text(10, done ? 0x668AB4FF : 0xFF8AB4FF, true);
                 time.setText(e.allDay ? "cały dzień" : hm.format(new Date(e.start)) + "–" + hm.format(new Date(e.end)));
                 time.setPadding(0, dp(4), 0, 0);
                 col.addView(time);
-                TextView title = text(13, done ? 0x73FFFFFF : 0xF2FFFFFF, false);
+                TextView title = text(12, done ? 0x73FFFFFF : 0xF2FFFFFF, false);
                 title.setText(e.title);
                 title.setMaxLines(lines);
                 title.setEllipsize(TextUtils.TruncateAt.END);
@@ -251,7 +251,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 more.setPadding(0, dp(4), 0, 0);
                 col.addView(more);
             }
-            focusable(col, "day" + n, n == 0 ? 0x2E8AB4FF : 0x14FFFFFF, () -> openPanel("kalendarz"));
+            focusable(col, "day" + n, n == 0 ? 0x2E8AB4FF : 0x14FFFFFF, n == 0 ? 0xCC8AB4FF : 0x668AB4FF, () -> openPanel("kalendarz"));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = n == 0 ? 0 : dp(6);
             days.addView(col, p);
@@ -284,7 +284,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
     private View buildWeather() {
         LinearLayout box = new LinearLayout(this);
-        box.setBackground(card(0xFF16304F, false));
+        GradientDrawable wbg = card(0xFF16304F, false);
+        wbg.setStroke(dp(1.5f), 0xAA64B5FF);
+        box.setBackground(wbg);
         box.setPadding(dp(6), dp(5), dp(6), dp(5));
         JSONArray a = data.optJSONArray("weather");
         String[] names = {"Dziś", "Jutro", "Pojutrze"};
@@ -349,7 +351,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             name.setGravity(Gravity.CENTER);
             t.addView(name);
             String id = o.optString("id");
-            focusable(t, "light" + id, on ? 0x40FFB300 : 0x1FFFFFFF, () -> toggle(id));
+            focusable(t, "light" + id, on ? 0x40FFB300 : 0x1FFFFFFF, on ? 0xCCFFB300 : 0x40FFFFFF, () -> toggle(id));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = i == 0 ? 0 : dp(8);
             lights.addView(t, p);
@@ -519,7 +521,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                     : new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER);
             card.addView(img, ip);
             card.setPadding(dp(8), dp(8), dp(8), dp(8));
-            focusable(card, "app" + pkg, 0x26FFFFFF, () -> openPackage(pkg));
+            focusable(card, "app" + pkg, 0x26FFFFFF, 0x4DBFA2FF, () -> openPackage(pkg));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
             p.leftMargin = apps.getChildCount() == 0 ? 0 : dp(8);
             apps.addView(card, p);
@@ -596,16 +598,24 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     // ---------------------------------------------------------------- helpers
 
     private void focusable(View v, String tag, int color, Runnable action) {
+        focusable(v, tag, color, 0, action);
+    }
+
+    /** Same, with a thematic outline colour (0 = none) kept while not focused. */
+    private void focusable(View v, String tag, int color, int outline, Runnable action) {
         v.setTag(tag);
         v.setFocusable(true);
         v.setClickable(true);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(10));
         bg.setColor(color);
+        if (outline != 0) bg.setStroke(dp(1.5f), outline);
         v.setBackground(bg);
         v.setOnClickListener(x -> action.run());
         v.setOnFocusChangeListener((x, has) -> {
-            bg.setStroke(has ? dp(2) : 0, Color.WHITE);
+            if (has) bg.setStroke(dp(2), Color.WHITE);
+            else if (outline != 0) bg.setStroke(dp(1.5f), outline);
+            else bg.setStroke(0, Color.WHITE);
             bg.setColor(has ? 0x40FFFFFF : color);
         });
     }
