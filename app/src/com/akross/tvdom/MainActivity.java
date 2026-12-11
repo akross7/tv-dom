@@ -50,7 +50,7 @@ import java.util.Locale;
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final Locale PL = new Locale("pl", "PL");
-    private static final int MAX_PER_DAY = 6;
+    private static final int MAX_PER_DAY = 5;
 
     private TextView date, clock, status;
     private LinearLayout days, lights, tiles, apps, inputs;
@@ -124,7 +124,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         lights = new LinearLayout(this);
         root.addView(lights, rowParams(dp(64), 0));
         tiles = new LinearLayout(this);
-        root.addView(tiles, rowParams(dp(48), 0));
+        root.addView(tiles, rowParams(dp(84), 0));
         apps = new LinearLayout(this);
         apps.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(apps, rowParams(dp(60), 0));
@@ -328,14 +328,22 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
 
     // ---------------------------------------------------------------- readings
 
-    private int icon(String name) {
-        switch (name) {
-            case "temp": return R.drawable.ic_temp;
-            case "water": return R.drawable.ic_water;
-            case "power": return R.drawable.ic_power;
-            case "room": return R.drawable.ic_sofa;
-            default: return R.drawable.ic_home;
+    /** Icon, accent colour and dark tint for each kind of reading. */
+    private int[] look(String kind) {
+        switch (kind) {
+            case "temp": return new int[]{R.drawable.ic_temp, 0xFF4DD0E1, 0xFF0E4A5C};
+            case "room": return new int[]{R.drawable.ic_sofa, 0xFFFF9E6B, 0xFF5A2E1F};
+            case "water": return new int[]{R.drawable.ic_water, 0xFF64B5FF, 0xFF143C6E};
+            case "power": return new int[]{R.drawable.ic_power, 0xFFFFD54F, 0xFF574312};
+            default: return new int[]{R.drawable.ic_home, 0xFF81C784, 0xFF1F4527};
         }
+    }
+
+    private GradientDrawable card(int tint, boolean focused) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{tint, 0xFF111726});
+        g.setCornerRadius(dp(16));
+        g.setStroke(focused ? dp(3) : dp(1), focused ? Color.WHITE : 0x22FFFFFF);
+        return g;
     }
 
     private void buildTiles() {
@@ -344,30 +352,43 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
+            int[] look = look(o.optString("i"));
             LinearLayout t = new LinearLayout(this);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(dp(12), 0, dp(10), 0);
+            t.setPadding(dp(14), 0, dp(10), 0);
+
             ImageView image = new ImageView(this);
-            String kind = o.optString("i");
-            image.setImageResource(icon(kind));
-            image.setColorFilter("water".equals(kind) ? 0xFF4FC3F7 : "power".equals(kind) ? 0xFFFFD54F
-                    : "temp".equals(kind) ? 0xFF80DEEA : 0xFF81C784);
-            t.addView(image, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            image.setImageResource(look[0]);
+            image.setColorFilter(look[1]);
+            image.setPadding(dp(10), dp(10), dp(10), dp(10));
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor((look[1] & 0x00FFFFFF) | 0x33000000);
+            image.setBackground(circle);
+            t.addView(image, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
             LinearLayout words = column();
-            words.setPadding(dp(10), 0, 0, 0);
-            TextView label = text(10, 0xB3FFFFFF, false);
+            words.setPadding(dp(12), 0, 0, 0);
+            TextView label = text(11, look[1], true);
             label.setText(o.optString("l"));
-            TextView value = text(15, Color.WHITE, true);
+            TextView value = text(24, Color.WHITE, true);
             value.setText(o.optString("v"));
             value.setSingleLine(true);
-            value.setEllipsize(TextUtils.TruncateAt.END);
+            TextView more = text(10, 0xB3FFFFFF, false);
+            more.setText(o.optString("s"));
+            more.setSingleLine(true);
+            more.setEllipsize(TextUtils.TruncateAt.END);
             words.addView(label);
             words.addView(value);
+            words.addView(more);
             t.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+
             String path = o.optString("p", "dom");
-            focusable(t, "tile" + i, 0x1FFFFFFF, () -> openPanel(path));
+            focusable(t, "tile" + i, 0, () -> openPanel(path));
+            t.setBackground(card(look[2], false));
+            t.setOnFocusChangeListener((x, has) -> x.setBackground(card(look[2], has)));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
-            p.leftMargin = i == 0 ? 0 : dp(8);
+            p.leftMargin = i == 0 ? 0 : dp(10);
             tiles.addView(t, p);
         }
     }
