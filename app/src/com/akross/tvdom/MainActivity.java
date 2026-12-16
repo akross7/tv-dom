@@ -60,6 +60,8 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     private View homeView;
     private LinearLayout listsRoot;
     private boolean showingLists;
+    private LinearLayout calRoot;
+    private boolean showingCal;
 
     private final BroadcastReceiver tick = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { render(); }
@@ -81,6 +83,12 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 new int[]{0xFF141B2E, 0xFF0B0F1A, 0xFF06080F}));
         listsRoot.setPadding(dp(40), dp(24), dp(40), dp(24));
         frame.addView(listsRoot, new FrameLayout.LayoutParams(-1, -1));
+        calRoot = column();
+        calRoot.setVisibility(View.GONE);
+        calRoot.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF141B2E, 0xFF0B0F1A, 0xFF06080F}));
+        calRoot.setPadding(dp(40), dp(24), dp(40), dp(24));
+        frame.addView(calRoot, new FrameLayout.LayoutParams(-1, -1));
         dimmer = new View(this);
         dimmer.setBackgroundColor(Color.BLACK);
         dimmer.setFocusable(false);
@@ -128,7 +136,17 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     @Override
     public void onBackPressed() {
         if (showingLists) hideLists();
+        else if (showingCal) hideCal();
         /* otherwise a home screen has nowhere to go back to */
+    }
+
+    @Override
+    public boolean onKeyDown(int code, android.view.KeyEvent ev) {
+        if (code == android.view.KeyEvent.KEYCODE_MENU) {
+            if (showingCal) hideCal(); else showCal();
+            return true;
+        }
+        return super.onKeyDown(code, ev);
     }
 
     // ---------------------------------------------------------------- layout
@@ -193,6 +211,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         buildLights();
         buildTiles();
         if (showingLists) buildLists();
+        if (showingCal) buildCal();
         if (focused != null) {
             View v = findViewById(android.R.id.content).findViewWithTag(focused);
             if (v != null) v.requestFocus();
@@ -255,6 +274,15 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             col.addView(head);
 
             List<Event> mine = new ArrayList<>();
+            if (!calVisible()) {
+                if (n == 0) {
+                    TextView hid = text(12, 0x99FFFFFF, false);
+                    hid.setText("🔒  Kalendarz ukryty\nwg harmonogramu");
+                    hid.setPadding(0, dp(6), 0, 0);
+                    col.addView(hid);
+                }
+                all = new ArrayList<>();
+            }
             for (Event e : all) {
                 boolean overlaps = e.start < to && (e.end > from || e.start >= from);
                 if (overlaps) mine.add(e);
@@ -595,6 +623,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         String old = getString(R.string.old_home_package);
         if (installed(old)) pill("▦  Wszystkie aplikacje", "old", () -> openPackage(old));
         pill("☰  Listy", "lists", this::showLists);
+        pill("🗓  Kalendarz", "calset", this::showCal);
         pill("⚙  Ustawienia", "set", () -> launch(new Intent(Settings.ACTION_SETTINGS)));
     }
 
@@ -709,6 +738,126 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         }
         View b = listsRoot.findViewWithTag("listsback");
         if (b != null && getCurrentFocus() == null) b.requestFocus();
+    }
+
+    // ---------------------------------------------------------------- calendar schedule
+
+    private static String hhmm(int m) {
+        return String.format(Locale.US, "%02d:%02d", (m / 60) % 24, m % 60);
+    }
+
+    /** False only while the schedule is on and the clock is outside the "show from - to" window. */
+    private boolean calVisible() {
+        if (!prefs.getBoolean("cs_on", false)) return true;
+        Calendar c = Calendar.getInstance();
+        int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+        int from = prefs.getInt("cs_from", 6 * 60);
+        int to = prefs.getInt("cs_to", 22 * 60);
+        if (from == to) return true;
+        return from < to ? (m >= from && m < to) : (m >= from || m < to);
+    }
+
+    private void showCal() {
+        showingCal = true;
+        showingLists = false;
+        homeView.setVisibility(View.GONE);
+        listsRoot.setVisibility(View.GONE);
+        calRoot.setVisibility(View.VISIBLE);
+        buildCal();
+    }
+
+    private void hideCal() {
+        showingCal = false;
+        calRoot.setVisibility(View.GONE);
+        homeView.setVisibility(View.VISIBLE);
+        View v = inputs.findViewWithTag("calset");
+        if (v != null) v.requestFocus();
+    }
+
+    private void stepTime(String key, int def, int delta) {
+        int v = prefs.getInt(key, def) + delta;
+        v = ((v % 1440) + 1440) % 1440;
+        prefs.edit().putInt(key, v).apply();
+        buildCal();
+        View f = calRoot.findViewWithTag(delta > 0 ? key + "+" : key + "-");
+        if (f != null) f.requestFocus();
+        render();
+    }
+
+    private void timeRow(String label, String key, int def) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = text(22, Color.WHITE, false);
+        l.setText(label);
+        row.addView(l, new LinearLayout.LayoutParams(dp(220), -2));
+        TextView minus = text(26, Color.WHITE, true);
+        minus.setText("−");
+        minus.setGravity(Gravity.CENTER);
+        focusable(minus, key + "-", 0x1FFFFFFF, () -> stepTime(key, def, -15));
+        row.addView(minus, new LinearLayout.LayoutParams(dp(64), dp(52)));
+        TextView val = text(30, 0xFF8AB4FF, true);
+        val.setText(hhmm(prefs.getInt(key, def)));
+        val.setGravity(Gravity.CENTER);
+        row.addView(val, new LinearLayout.LayoutParams(dp(130), -2));
+        TextView plus = text(26, Color.WHITE, true);
+        plus.setText("+");
+        plus.setGravity(Gravity.CENTER);
+        focusable(plus, key + "+", 0x1FFFFFFF, () -> stepTime(key, def, 15));
+        row.addView(plus, new LinearLayout.LayoutParams(dp(64), dp(52)));
+        calRoot.addView(row, rowParams(dp(56), 0));
+    }
+
+    /** Remote-friendly settings window: when the calendar is shown on the TV. */
+    private void buildCal() {
+        calRoot.removeAllViews();
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text(30, Color.WHITE, true);
+        title.setText("Kalendarz – harmonogram");
+        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView back = text(16, Color.WHITE, false);
+        back.setText("◂  Wróć");
+        back.setGravity(Gravity.CENTER);
+        back.setPadding(dp(22), 0, dp(22), 0);
+        focusable(back, "calback", 0x1FFFFFFF, this::hideCal);
+        top.addView(back, new LinearLayout.LayoutParams(-2, dp(44)));
+        calRoot.addView(top, new LinearLayout.LayoutParams(-1, dp(50)));
+
+        boolean on = prefs.getBoolean("cs_on", false);
+        TextView sw = text(22, Color.WHITE, true);
+        sw.setText(on ? "Harmonogram:  WŁĄCZONY  ✓" : "Harmonogram:  wyłączony  (kalendarz widoczny cały czas)");
+        sw.setGravity(Gravity.CENTER_VERTICAL);
+        sw.setPadding(dp(22), 0, dp(22), 0);
+        focusable(sw, "cson", on ? 0x402E7D32 : 0x1FFFFFFF, () -> {
+            prefs.edit().putBoolean("cs_on", !prefs.getBoolean("cs_on", false)).apply();
+            buildCal();
+            View f = calRoot.findViewWithTag("cson");
+            if (f != null) f.requestFocus();
+            render();
+        });
+        calRoot.addView(sw, rowParams(dp(56), 0));
+
+        TextView hint = text(16, 0x99FFFFFF, false);
+        hint.setText("Kalendarz jest widoczny tylko w tych godzinach, poza nimi ekran ukrywa wydarzenia.");
+        hint.setPadding(0, dp(16), 0, dp(8));
+        calRoot.addView(hint);
+
+        timeRow("Pokaż od", "cs_from", 6 * 60);
+        timeRow("Ukryj od", "cs_to", 22 * 60);
+
+        TextView st = text(20, calVisible() ? 0xFF81C784 : 0xFFFF9E6B, true);
+        st.setText(calVisible() ? "Teraz: kalendarz widoczny" : "Teraz: kalendarz ukryty");
+        st.setPadding(0, dp(22), 0, 0);
+        calRoot.addView(st);
+
+        TextView tip = text(14, 0x80FFFFFF, false);
+        tip.setText("Krok 15 min. Przycisk Menu na pilocie otwiera i zamyka to okno.");
+        tip.setPadding(0, dp(8), 0, 0);
+        calRoot.addView(tip);
+        if (getCurrentFocus() == null || getCurrentFocus().getParent() == null) {
+            View b = calRoot.findViewWithTag("cson");
+            if (b != null) b.requestFocus();
+        }
     }
 
     // ---------------------------------------------------------------- helpers
