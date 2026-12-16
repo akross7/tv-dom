@@ -426,6 +426,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             case "temp": return new int[]{R.drawable.ic_temp, 0xFF4DD0E1, 0xFF0E4A5C};
             case "room": return new int[]{R.drawable.ic_sofa, 0xFFFF9E6B, 0xFF5A2E1F};
             case "water": return new int[]{R.drawable.ic_water, 0xFF64B5FF, 0xFF143C6E};
+            case "washer": return new int[]{R.drawable.ic_washer, 0xFF80DEEA, 0xFF124A5A};
             case "power": return new int[]{R.drawable.ic_power, 0xFFFFD54F, 0xFF574312};
             default: return new int[]{R.drawable.ic_home, 0xFF81C784, 0xFF1F4527};
         }
