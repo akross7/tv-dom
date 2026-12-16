@@ -57,6 +57,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     private SharedPreferences prefs;
     private boolean allInputs;
     private JSONObject data = new JSONObject();
+    private View homeView;
+    private LinearLayout listsRoot;
+    private boolean showingLists;
 
     private final BroadcastReceiver tick = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { render(); }
@@ -70,7 +73,14 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         prefs = getSharedPreferences("data", MODE_PRIVATE);
         FrameLayout frame = new FrameLayout(this);
-        frame.addView(buildUi(), new FrameLayout.LayoutParams(-1, -1));
+        homeView = buildUi();
+        frame.addView(homeView, new FrameLayout.LayoutParams(-1, -1));
+        listsRoot = column();
+        listsRoot.setVisibility(View.GONE);
+        listsRoot.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF141B2E, 0xFF0B0F1A, 0xFF06080F}));
+        listsRoot.setPadding(dp(40), dp(24), dp(40), dp(24));
+        frame.addView(listsRoot, new FrameLayout.LayoutParams(-1, -1));
         dimmer = new View(this);
         dimmer.setBackgroundColor(Color.BLACK);
         dimmer.setFocusable(false);
@@ -116,7 +126,10 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
     }
 
     @Override
-    public void onBackPressed() { /* a home screen has nowhere to go back to */ }
+    public void onBackPressed() {
+        if (showingLists) hideLists();
+        /* otherwise a home screen has nowhere to go back to */
+    }
 
     // ---------------------------------------------------------------- layout
 
@@ -179,6 +192,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         buildDays();
         buildLights();
         buildTiles();
+        if (showingLists) buildLists();
         if (focused != null) {
             View v = findViewById(android.R.id.content).findViewWithTag(focused);
             if (v != null) v.requestFocus();
@@ -580,6 +594,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         inputs.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
         String old = getString(R.string.old_home_package);
         if (installed(old)) pill("▦  Wszystkie aplikacje", "old", () -> openPackage(old));
+        pill("☰  Listy", "lists", this::showLists);
         pill("⚙  Ustawienia", "set", () -> launch(new Intent(Settings.ACTION_SETTINGS)));
     }
 
@@ -611,6 +626,89 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         String s = String.valueOf(c);
         int cut = s.indexOf('&');
         return cut > 0 ? s.substring(0, cut) : s;
+    }
+
+    // ---------------------------------------------------------------- lists screen
+
+    private void showLists() {
+        showingLists = true;
+        homeView.setVisibility(View.GONE);
+        listsRoot.setVisibility(View.VISIBLE);
+        buildLists();
+    }
+
+    private void hideLists() {
+        showingLists = false;
+        listsRoot.setVisibility(View.GONE);
+        homeView.setVisibility(View.VISIBLE);
+        View v = inputs.findViewWithTag("lists");
+        if (v != null) v.requestFocus();
+    }
+
+    /** Second screen: big, readable lists pushed by Home Assistant ("lists" in the JSON). */
+    private void buildLists() {
+        listsRoot.removeAllViews();
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text(30, Color.WHITE, true);
+        title.setText("Listy");
+        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView back = text(16, Color.WHITE, false);
+        back.setText("◂  Wróć");
+        back.setGravity(Gravity.CENTER);
+        back.setPadding(dp(22), 0, dp(22), 0);
+        focusable(back, "listsback", 0x1FFFFFFF, this::hideLists);
+        top.addView(back, new LinearLayout.LayoutParams(-2, dp(44)));
+        listsRoot.addView(top, new LinearLayout.LayoutParams(-1, dp(50)));
+
+        LinearLayout cols = new LinearLayout(this);
+        listsRoot.addView(cols, rowParams(0, 1f));
+        JSONArray a = data.optJSONArray("lists");
+        int[] tint = {0xFF1F4527, 0xFF143C6E, 0xFF5A2E1F};
+        int[] accent = {0xFF81C784, 0xFF64B5FF, 0xFFFF9E6B};
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject l = a.optJSONObject(i);
+            if (l == null) continue;
+            LinearLayout col = column();
+            col.setPadding(dp(22), dp(16), dp(22), dp(16));
+            col.setBackground(card(tint[i % 3], false));
+            TextView h = text(22, accent[i % 3], true);
+            h.setText(l.optString("n"));
+            h.setPadding(0, 0, 0, dp(10));
+            col.addView(h);
+            JSONArray items = l.optJSONArray("items");
+            int shown = 0;
+            for (int k = 0; items != null && k < items.length() && shown < 12; k++) {
+                JSONObject it = items.optJSONObject(k);
+                if (it == null) continue;
+                boolean done = it.optBoolean("d");
+                TextView t = text(22, done ? 0x80FFFFFF : Color.WHITE, false);
+                t.setText((done ? "✓  " : "•  ") + it.optString("t"));
+                if (done) t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                t.setPadding(0, dp(3), 0, dp(3));
+                col.addView(t);
+                shown++;
+            }
+            if (shown == 0) {
+                TextView e = text(20, 0x99FFFFFF, false);
+                e.setText("Pusto");
+                col.addView(e);
+            } else if (items != null && items.length() > shown) {
+                TextView m = text(16, 0x99FFFFFF, false);
+                m.setText("… i " + (items.length() - shown) + " więcej");
+                col.addView(m);
+            }
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1f);
+            p.leftMargin = i == 0 ? 0 : dp(16);
+            cols.addView(col, p);
+        }
+        if (a == null || a.length() == 0) {
+            TextView e = text(22, 0x99FFFFFF, false);
+            e.setText("Czekam na listy z Home Assistanta");
+            cols.addView(e);
+        }
+        View b = listsRoot.findViewWithTag("listsback");
+        if (b != null && getCurrentFocus() == null) b.requestFocus();
     }
 
     // ---------------------------------------------------------------- helpers
